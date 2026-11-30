@@ -11,9 +11,15 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import ru.anton2319.absolutcinema.model.InterruptSession
 import ru.anton2319.absolutcinema.model.SampleData
 import ru.anton2319.absolutcinema.model.addNumber
+import ru.anton2319.absolutcinema.model.banner
+import ru.anton2319.absolutcinema.model.endCall
+import ru.anton2319.absolutcinema.model.incomingCall
+import ru.anton2319.absolutcinema.model.isInterrupted
 import ru.anton2319.absolutcinema.model.removeNumber
+import ru.anton2319.absolutcinema.model.setFault
 import ru.anton2319.absolutcinema.model.withFaultThreshold
 import ru.anton2319.absolutcinema.model.withNoInterrupt
 import ru.anton2319.absolutcinema.model.withRule
@@ -25,7 +31,11 @@ import ru.anton2319.absolutcinema.ui.home.HomeScreen
 import ru.anton2319.absolutcinema.ui.interrupt.EventLogScreen
 import ru.anton2319.absolutcinema.ui.interrupt.ImportantNumbersScreen
 import ru.anton2319.absolutcinema.ui.interrupt.InterruptModeScreen
+import ru.anton2319.absolutcinema.ui.interrupt.InterruptSimulation
 import ru.anton2319.absolutcinema.ui.profile.ProfileScreen
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 object Routes {
     const val HOME = "home"
@@ -49,16 +59,25 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
     // Interrupt settings live here so every screen sees the same values.
     // TODO: load and save them through the Hub (SCRUM-18).
     var settings by remember { mutableStateOf(SampleData.interruptSettings) }
+    // What is happening now: the call in progress, failed devices and the log of what the app did.
+    // The Hub will report these once it is connected (SCRUM-18); for now they are simulated.
+    var session by remember { mutableStateOf(InterruptSession()) }
+    var userPlaying by remember { mutableStateOf(SampleData.home.nowPlaying.isPlaying) }
+    val interrupted = session.isInterrupted(settings)
 
     NavHost(navController = navController, startDestination = Routes.HOME) {
 
         composable(Routes.HOME) {
             HomeScreen(
-                state = SampleData.home,
+                state = SampleData.home.copy(
+                    nowPlaying = SampleData.home.nowPlaying.copy(isPlaying = userPlaying && !interrupted),
+                ),
                 onProfileClick = { navController.navigate(Routes.PROFILE) { launchSingleTop = true } },
                 onCalibrateClick = { navController.navigate(Routes.CALIBRATE) { launchSingleTop = true } },
                 onSeeAllDevicesClick = { navController.navigate(Routes.DEVICES) { launchSingleTop = true } },
+                onPlayPause = { if (!interrupted) userPlaying = !userPlaying },
                 noInterrupt = settings.noInterrupt,
+                interruptBanner = session.banner(settings),
             )
         }
 
@@ -94,6 +113,16 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
                 onFaultThresholdStep = { delta ->
                     settings = settings.withFaultThreshold(settings.faultThreshold + delta)
                 },
+                simulation = InterruptSimulation(
+                    callActive = session.activeCall != null,
+                    importantCaller = settings.importantNumbers.firstOrNull(),
+                    unknownCaller = SampleData.UNKNOWN_CALLER,
+                    faultTargets = SampleData.simulatedFaults,
+                    failedIds = session.faults.map { it.deviceId }.toSet(),
+                ),
+                onSimulateCall = { number -> session = session.incomingCall(settings, number, nowTime()) },
+                onEndCall = { session = session.endCall(settings, nowTime()) },
+                onFaultToggle = { fault, failed -> session = session.setFault(settings, fault, failed, nowTime()) },
             )
         }
         composable(Routes.IMPORTANT_NUMBERS) {
@@ -109,7 +138,7 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
             )
         }
         composable(Routes.EVENT_LOG) {
-            EventLogScreen(entries = SampleData.eventLog, onBack = { navController.popBackStack() })
+            EventLogScreen(entries = session.log + SampleData.eventLog, onBack = { navController.popBackStack() })
         }
 
         composable(Routes.DEVICES) {
@@ -141,3 +170,5 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
         }
     }
 }
+
+private fun nowTime(): String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
