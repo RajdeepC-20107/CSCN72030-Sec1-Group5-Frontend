@@ -71,6 +71,14 @@ object SampleData {
         importantNumbers = listOf(ImportantNumber("5195550123", "Mom")),
     )
 
+    /** Devices the "Try it" section can fail, and a caller who is not on the Important Numbers list. */
+    val simulatedFaults = listOf(
+        DeviceFault("speaker-left", "Left speaker", FaultStatus.Disconnected),
+        DeviceFault("speaker-right", "Right speaker", FaultStatus.NoPower),
+        DeviceFault("ac", "Air conditioning", FaultStatus.Fault),
+    )
+    const val UNKNOWN_CALLER = "2125550100"
+
     val eventLog = listOf(
         LogEntry("1", "21:42", "Doorbell", "Doorbell interrupted your playback"),
         LogEntry("2", "21:15", "Calibration finished", "Speakers tuned to your position"),

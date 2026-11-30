@@ -21,6 +21,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ru.anton2319.absolutcinema.model.DeviceControl
+import ru.anton2319.absolutcinema.model.DeviceFault
+import ru.anton2319.absolutcinema.model.ImportantNumber
 import ru.anton2319.absolutcinema.model.InterruptRule
 import ru.anton2319.absolutcinema.model.InterruptTrigger
 import ru.anton2319.absolutcinema.ui.components.CinemaTopBar
@@ -29,6 +31,18 @@ import ru.anton2319.absolutcinema.ui.components.NavRow
 import ru.anton2319.absolutcinema.ui.components.OutlinedPanel
 import ru.anton2319.absolutcinema.ui.components.SectionHeader
 import ru.anton2319.absolutcinema.ui.components.inset
+
+/**
+ * What the "Try it" section needs to pretend a call arrives or a device fails, so the interrupts
+ * can be shown without a real phone or real hardware. Leave it out to hide the section.
+ */
+data class InterruptSimulation(
+    val callActive: Boolean,
+    val importantCaller: ImportantNumber?,
+    val unknownCaller: String,
+    val faultTargets: List<DeviceFault>,
+    val failedIds: Set<String>,
+)
 
 @Composable
 fun InterruptModeScreen(
@@ -43,6 +57,10 @@ fun InterruptModeScreen(
     onImportantNumbersClick: () -> Unit = {},
     faultThreshold: Int = 2,
     onFaultThresholdStep: (delta: Int) -> Unit = {},
+    simulation: InterruptSimulation? = null,
+    onSimulateCall: (number: String) -> Unit = {},
+    onEndCall: () -> Unit = {},
+    onFaultToggle: (fault: DeviceFault, failed: Boolean) -> Unit = { _, _ -> },
 ) {
     Scaffold(modifier = modifier, topBar = { CinemaTopBar("Interrupt mode", onBack) }) { padding ->
         LazyColumn(contentPadding = padding.inset(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -102,7 +120,48 @@ fun InterruptModeScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            if (simulation != null) {
+                item { SectionHeader("Try it (simulated)") }
+                item {
+                    Text(
+                        "Pretend a call arrives or a device fails, then check the Home screen and the event log.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (simulation.callActive) {
+                    item { ActionRow("End the call", onEndCall) }
+                } else {
+                    simulation.importantCaller?.let { caller ->
+                        item { ActionRow("Call from ${caller.label}", { onSimulateCall(caller.number) }) }
+                    }
+                    item {
+                        ActionRow(
+                            "Call from an unknown number",
+                            { onSimulateCall(simulation.unknownCaller) },
+                        )
+                    }
+                }
+                items(simulation.faultTargets, key = { it.deviceId }) { fault ->
+                    val failed = fault.deviceId in simulation.failedIds
+                    ControlRow(
+                        control = DeviceControl.Toggle("${fault.deviceName} ${fault.status.phrase}", failed),
+                        onToggle = { onFaultToggle(fault, it) },
+                    )
+                }
+            }
         }
+    }
+}
+
+@Composable
+private fun ActionRow(label: String, onClick: () -> Unit) {
+    OutlinedPanel(Modifier.fillMaxWidth(), onClick = onClick) {
+        Text(
+            label,
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(16.dp),
+        )
     }
 }
 
