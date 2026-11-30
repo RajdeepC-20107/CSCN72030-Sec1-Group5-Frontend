@@ -34,10 +34,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ru.anton2319.absolutcinema.model.HomeUiState
+import ru.anton2319.absolutcinema.model.InterruptBanner
 import ru.anton2319.absolutcinema.model.NowPlaying
 import ru.anton2319.absolutcinema.ui.components.ControlRow
 import ru.anton2319.absolutcinema.ui.components.OutlinedPanel
 import ru.anton2319.absolutcinema.ui.components.inset
+import ru.anton2319.absolutcinema.ui.interrupt.InterruptBannerCard
 
 @Composable
 fun HomeScreen(
@@ -52,6 +54,8 @@ fun HomeScreen(
     onNextTrack: () -> Unit = {},
     onPinnedStep: (index: Int, delta: Int) -> Unit = { _, _ -> },
     onPinnedToggle: (index: Int, on: Boolean) -> Unit = { _, _ -> },
+    noInterrupt: Boolean = false,
+    interruptBanner: InterruptBanner? = null,
 ) {
     Scaffold(modifier = modifier) { padding ->
         Column(
@@ -69,6 +73,21 @@ fun HomeScreen(
                 )
                 IconButton(onClick = onProfileClick) {
                     Icon(Icons.Outlined.AccountCircle, contentDescription = "Profile", modifier = Modifier.size(28.dp))
+                }
+            }
+
+            if (interruptBanner != null) {
+                InterruptBannerCard(interruptBanner)
+            }
+
+            if (noInterrupt) {
+                OutlinedPanel(Modifier.fillMaxWidth(), borderColor = MaterialTheme.colorScheme.tertiary) {
+                    Text(
+                        "No Interrupt is on",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.padding(12.dp),
+                    )
                 }
             }
 
