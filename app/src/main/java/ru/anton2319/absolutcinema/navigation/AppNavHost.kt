@@ -1,6 +1,10 @@
 package ru.anton2319.absolutcinema.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -8,12 +12,18 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import ru.anton2319.absolutcinema.model.SampleData
+import ru.anton2319.absolutcinema.model.addNumber
+import ru.anton2319.absolutcinema.model.removeNumber
+import ru.anton2319.absolutcinema.model.withFaultThreshold
+import ru.anton2319.absolutcinema.model.withNoInterrupt
+import ru.anton2319.absolutcinema.model.withRule
 import ru.anton2319.absolutcinema.ui.calibrate.CalibrateScreen
 import ru.anton2319.absolutcinema.ui.components.PlaceholderScreen
 import ru.anton2319.absolutcinema.ui.devices.DeviceListScreen
 import ru.anton2319.absolutcinema.ui.devices.DeviceReadingsScreen
 import ru.anton2319.absolutcinema.ui.home.HomeScreen
 import ru.anton2319.absolutcinema.ui.interrupt.EventLogScreen
+import ru.anton2319.absolutcinema.ui.interrupt.ImportantNumbersScreen
 import ru.anton2319.absolutcinema.ui.interrupt.InterruptModeScreen
 import ru.anton2319.absolutcinema.ui.profile.ProfileScreen
 
@@ -23,6 +33,7 @@ object Routes {
     const val PROFILE = "profile"
     const val ACCOUNT = "profile/account"
     const val INTERRUPT_MODE = "interrupt-mode"
+    const val IMPORTANT_NUMBERS = "interrupt-mode/numbers"
     const val EVENT_LOG = "event-log"
     const val DEVICES = "devices"
     const val ADD_DEVICE = "devices/add"
@@ -35,6 +46,10 @@ object Routes {
 
 @Composable
 fun AppNavHost(navController: NavHostController = rememberNavController()) {
+    // Interrupt settings live here so every screen sees the same values.
+    // TODO: load and save them through the Hub (SCRUM-18).
+    var settings by remember { mutableStateOf(SampleData.interruptSettings) }
+
     NavHost(navController = navController, startDestination = Routes.HOME) {
 
         composable(Routes.HOME) {
@@ -43,6 +58,7 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
                 onProfileClick = { navController.navigate(Routes.PROFILE) { launchSingleTop = true } },
                 onCalibrateClick = { navController.navigate(Routes.CALIBRATE) { launchSingleTop = true } },
                 onSeeAllDevicesClick = { navController.navigate(Routes.DEVICES) { launchSingleTop = true } },
+                noInterrupt = settings.noInterrupt,
             )
         }
 
@@ -66,7 +82,31 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
             PlaceholderScreen("Profile", "Account details will go here.", onBack = { navController.popBackStack() })
         }
         composable(Routes.INTERRUPT_MODE) {
-            InterruptModeScreen(rules = SampleData.interruptRules, onBack = { navController.popBackStack() })
+            InterruptModeScreen(
+                rules = settings.rules,
+                onBack = { navController.popBackStack() },
+                onRuleToggle = { id, enabled -> settings = settings.withRule(id, enabled) },
+                noInterrupt = settings.noInterrupt,
+                onNoInterruptChange = { settings = settings.withNoInterrupt(it) },
+                importantNumberCount = settings.importantNumbers.size,
+                onImportantNumbersClick = { navController.navigate(Routes.IMPORTANT_NUMBERS) },
+                faultThreshold = settings.faultThreshold,
+                onFaultThresholdStep = { delta ->
+                    settings = settings.withFaultThreshold(settings.faultThreshold + delta)
+                },
+            )
+        }
+        composable(Routes.IMPORTANT_NUMBERS) {
+            ImportantNumbersScreen(
+                numbers = settings.importantNumbers,
+                onBack = { navController.popBackStack() },
+                onAdd = { number, label ->
+                    val result = settings.addNumber(number, label)
+                    settings = result.settings
+                    result.error
+                },
+                onRemove = { number -> settings = settings.removeNumber(number) },
+            )
         }
         composable(Routes.EVENT_LOG) {
             EventLogScreen(entries = SampleData.eventLog, onBack = { navController.popBackStack() })

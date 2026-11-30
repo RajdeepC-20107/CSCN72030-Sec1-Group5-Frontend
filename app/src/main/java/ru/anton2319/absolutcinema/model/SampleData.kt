@@ -66,6 +66,11 @@ object SampleData {
         InterruptRule("call", InterruptTrigger.IncomingCall, enabled = true),
     )
 
+    val interruptSettings = InterruptSettings(
+        rules = interruptRules,
+        importantNumbers = listOf(ImportantNumber("5195550123", "Mom")),
+    )
+
     val eventLog = listOf(
         LogEntry("1", "21:42", "Doorbell", "Doorbell interrupted your playback"),
         LogEntry("2", "21:15", "Calibration finished", "Speakers tuned to your position"),

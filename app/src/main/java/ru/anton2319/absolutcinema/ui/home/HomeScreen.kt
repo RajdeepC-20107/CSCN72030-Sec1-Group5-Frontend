@@ -52,6 +52,7 @@ fun HomeScreen(
     onNextTrack: () -> Unit = {},
     onPinnedStep: (index: Int, delta: Int) -> Unit = { _, _ -> },
     onPinnedToggle: (index: Int, on: Boolean) -> Unit = { _, _ -> },
+    noInterrupt: Boolean = false,
 ) {
     Scaffold(modifier = modifier) { padding ->
         Column(
@@ -69,6 +70,17 @@ fun HomeScreen(
                 )
                 IconButton(onClick = onProfileClick) {
                     Icon(Icons.Outlined.AccountCircle, contentDescription = "Profile", modifier = Modifier.size(28.dp))
+                }
+            }
+
+            if (noInterrupt) {
+                OutlinedPanel(Modifier.fillMaxWidth(), borderColor = MaterialTheme.colorScheme.tertiary) {
+                    Text(
+                        "No Interrupt is on",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.padding(12.dp),
+                    )
                 }
             }
 
