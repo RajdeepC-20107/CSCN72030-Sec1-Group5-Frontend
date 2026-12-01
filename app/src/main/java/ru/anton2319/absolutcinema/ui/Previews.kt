@@ -14,7 +14,9 @@ import ru.anton2319.absolutcinema.ui.interrupt.ImportantNumbersScreen
 import ru.anton2319.absolutcinema.ui.interrupt.InterruptModeScreen
 import ru.anton2319.absolutcinema.ui.profile.ProfileScreen
 import ru.anton2319.absolutcinema.ui.volume.MaximumVolumeScreen
+import ru.anton2319.absolutcinema.model.RoomControls
 import ru.anton2319.absolutcinema.model.VolumeSettings
+import ru.anton2319.absolutcinema.ui.room.RoomControlsScreen
 import ru.anton2319.absolutcinema.ui.theme.AbsolutCinemaTheme
 
 private const val PHONE = "spec:width=392dp,height=852dp,dpi=420"
@@ -95,5 +97,17 @@ private fun MaximumVolumePreview() = AbsolutCinemaTheme {
         onBack = {},
         onMaxVolumeChange = {},
         onVolumeStep = {},
+    )
+}
+
+@Preview(device = PHONE, showSystemUi = true)
+@Composable
+private fun RoomControlsPreview() = AbsolutCinemaTheme {
+    RoomControlsScreen(
+        controls = RoomControls(projectorOn = true, brightness = 70, targetTemperature = 22),
+        onBack = {},
+        onProjectorToggle = {},
+        onBrightnessChange = {},
+        onTemperatureStep = {},
     )
 }
