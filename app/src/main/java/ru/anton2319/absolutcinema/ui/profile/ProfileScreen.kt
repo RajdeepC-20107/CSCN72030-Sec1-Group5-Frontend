@@ -38,6 +38,7 @@ fun ProfileScreen(
     onEventLogClick: () -> Unit,
     onLogOut: () -> Unit,
     modifier: Modifier = Modifier,
+    onMaxVolumeClick: () -> Unit = {},
 ) {
     Scaffold(modifier = modifier, topBar = { CinemaTopBar(onBack = onBack) }) { padding ->
         Column(
@@ -71,6 +72,7 @@ fun ProfileScreen(
 
             Spacer(Modifier.height(20.dp))
 
+            NavRow("Maximum volume", onMaxVolumeClick)
             NavRow("Interrupt mode", onInterruptModeClick)
             NavRow("Event log", onEventLogClick)
         }
