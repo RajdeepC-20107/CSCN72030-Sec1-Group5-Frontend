@@ -14,7 +14,9 @@ import ru.anton2319.absolutcinema.ui.interrupt.ImportantNumbersScreen
 import ru.anton2319.absolutcinema.ui.interrupt.InterruptModeScreen
 import ru.anton2319.absolutcinema.ui.profile.ProfileScreen
 import ru.anton2319.absolutcinema.ui.volume.MaximumVolumeScreen
+import ru.anton2319.absolutcinema.model.LightsSettings
 import ru.anton2319.absolutcinema.model.RoomControls
+import ru.anton2319.absolutcinema.ui.lights.LightsScreen
 import ru.anton2319.absolutcinema.model.VolumeSettings
 import ru.anton2319.absolutcinema.ui.room.RoomControlsScreen
 import ru.anton2319.absolutcinema.ui.theme.AbsolutCinemaTheme
@@ -109,5 +111,17 @@ private fun RoomControlsPreview() = AbsolutCinemaTheme {
         onProjectorToggle = {},
         onBrightnessChange = {},
         onTemperatureStep = {},
+    )
+}
+
+@Preview(device = PHONE, showSystemUi = true)
+@Composable
+private fun LightsPreview() = AbsolutCinemaTheme {
+    LightsScreen(
+        settings = LightsSettings(level = 15, showPlaying = true),
+        onBack = {},
+        onLevelChange = {},
+        onShowToggle = {},
+        onMovement = {},
     )
 }
