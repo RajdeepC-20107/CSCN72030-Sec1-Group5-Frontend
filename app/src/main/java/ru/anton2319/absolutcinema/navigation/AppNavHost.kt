@@ -12,6 +12,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import ru.anton2319.absolutcinema.model.InterruptSession
+import ru.anton2319.absolutcinema.model.RoomControls
 import ru.anton2319.absolutcinema.model.SampleData
 import ru.anton2319.absolutcinema.model.VolumeSettings
 import ru.anton2319.absolutcinema.model.addNumber
@@ -21,10 +22,13 @@ import ru.anton2319.absolutcinema.model.incomingCall
 import ru.anton2319.absolutcinema.model.isInterrupted
 import ru.anton2319.absolutcinema.model.removeNumber
 import ru.anton2319.absolutcinema.model.setFault
+import ru.anton2319.absolutcinema.model.stepTargetTemperature
 import ru.anton2319.absolutcinema.model.stepVolume
+import ru.anton2319.absolutcinema.model.withBrightness
 import ru.anton2319.absolutcinema.model.withFaultThreshold
 import ru.anton2319.absolutcinema.model.withMaxVolume
 import ru.anton2319.absolutcinema.model.withNoInterrupt
+import ru.anton2319.absolutcinema.model.withProjectorOn
 import ru.anton2319.absolutcinema.model.withRule
 import ru.anton2319.absolutcinema.ui.calibrate.CalibrateScreen
 import ru.anton2319.absolutcinema.ui.components.PlaceholderScreen
@@ -36,6 +40,7 @@ import ru.anton2319.absolutcinema.ui.interrupt.ImportantNumbersScreen
 import ru.anton2319.absolutcinema.ui.interrupt.InterruptModeScreen
 import ru.anton2319.absolutcinema.ui.interrupt.InterruptSimulation
 import ru.anton2319.absolutcinema.ui.profile.ProfileScreen
+import ru.anton2319.absolutcinema.ui.room.RoomControlsScreen
 import ru.anton2319.absolutcinema.ui.volume.MaximumVolumeScreen
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -50,6 +55,7 @@ object Routes {
     const val IMPORTANT_NUMBERS = "interrupt-mode/numbers"
     const val EVENT_LOG = "event-log"
     const val MAX_VOLUME = "max-volume"
+    const val ROOM_CONTROLS = "room-controls"
     const val DEVICES = "devices"
     const val ADD_DEVICE = "devices/add"
     const val CREATE_GROUP = "devices/group"
@@ -69,6 +75,8 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
     var session by remember { mutableStateOf(InterruptSession()) }
     // The speaker volume and its maximum. TODO: load and save them through the Hub (SCRUM-18).
     var volume by remember { mutableStateOf(VolumeSettings()) }
+    // The projector and the target temperature. TODO: load and save them through the Hub (SCRUM-18).
+    var room by remember { mutableStateOf(RoomControls()) }
     var userPlaying by remember { mutableStateOf(SampleData.home.nowPlaying.isPlaying) }
     val interrupted = session.isInterrupted(settings)
 
@@ -103,6 +111,7 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
                 onEventLogClick = { navController.navigate(Routes.EVENT_LOG) },
                 onLogOut = { /* TODO: sign out, then navigate to a login screen */ },
                 onMaxVolumeClick = { navController.navigate(Routes.MAX_VOLUME) },
+                onRoomControlsClick = { navController.navigate(Routes.ROOM_CONTROLS) },
             )
         }
         composable(Routes.MAX_VOLUME) {
@@ -111,6 +120,15 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
                 onBack = { navController.popBackStack() },
                 onMaxVolumeChange = { volume = volume.withMaxVolume(it) },
                 onVolumeStep = { delta -> volume = volume.stepVolume(delta) },
+            )
+        }
+        composable(Routes.ROOM_CONTROLS) {
+            RoomControlsScreen(
+                controls = room,
+                onBack = { navController.popBackStack() },
+                onProjectorToggle = { room = room.withProjectorOn(it) },
+                onBrightnessChange = { room = room.withBrightness(it) },
+                onTemperatureStep = { delta -> room = room.stepTargetTemperature(delta) },
             )
         }
         composable(Routes.ACCOUNT) {
