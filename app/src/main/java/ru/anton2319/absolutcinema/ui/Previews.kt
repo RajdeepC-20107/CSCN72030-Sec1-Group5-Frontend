@@ -13,6 +13,8 @@ import ru.anton2319.absolutcinema.ui.interrupt.InterruptBannerCard
 import ru.anton2319.absolutcinema.ui.interrupt.ImportantNumbersScreen
 import ru.anton2319.absolutcinema.ui.interrupt.InterruptModeScreen
 import ru.anton2319.absolutcinema.ui.profile.ProfileScreen
+import ru.anton2319.absolutcinema.ui.volume.MaximumVolumeScreen
+import ru.anton2319.absolutcinema.model.VolumeSettings
 import ru.anton2319.absolutcinema.ui.theme.AbsolutCinemaTheme
 
 private const val PHONE = "spec:width=392dp,height=852dp,dpi=420"
@@ -83,4 +85,15 @@ private fun ImportantNumbersPreview() = AbsolutCinemaTheme {
 @Composable
 private fun EventLogPreview() = AbsolutCinemaTheme {
     EventLogScreen(SampleData.eventLog, onBack = {})
+}
+
+@Preview(device = PHONE, showSystemUi = true)
+@Composable
+private fun MaximumVolumePreview() = AbsolutCinemaTheme {
+    MaximumVolumeScreen(
+        settings = VolumeSettings(maxVolume = 60, volume = 60),
+        onBack = {},
+        onMaxVolumeChange = {},
+        onVolumeStep = {},
+    )
 }

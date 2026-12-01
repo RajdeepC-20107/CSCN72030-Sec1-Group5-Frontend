@@ -13,6 +13,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import ru.anton2319.absolutcinema.model.InterruptSession
 import ru.anton2319.absolutcinema.model.SampleData
+import ru.anton2319.absolutcinema.model.VolumeSettings
 import ru.anton2319.absolutcinema.model.addNumber
 import ru.anton2319.absolutcinema.model.banner
 import ru.anton2319.absolutcinema.model.endCall
@@ -20,7 +21,9 @@ import ru.anton2319.absolutcinema.model.incomingCall
 import ru.anton2319.absolutcinema.model.isInterrupted
 import ru.anton2319.absolutcinema.model.removeNumber
 import ru.anton2319.absolutcinema.model.setFault
+import ru.anton2319.absolutcinema.model.stepVolume
 import ru.anton2319.absolutcinema.model.withFaultThreshold
+import ru.anton2319.absolutcinema.model.withMaxVolume
 import ru.anton2319.absolutcinema.model.withNoInterrupt
 import ru.anton2319.absolutcinema.model.withRule
 import ru.anton2319.absolutcinema.ui.calibrate.CalibrateScreen
@@ -33,6 +36,7 @@ import ru.anton2319.absolutcinema.ui.interrupt.ImportantNumbersScreen
 import ru.anton2319.absolutcinema.ui.interrupt.InterruptModeScreen
 import ru.anton2319.absolutcinema.ui.interrupt.InterruptSimulation
 import ru.anton2319.absolutcinema.ui.profile.ProfileScreen
+import ru.anton2319.absolutcinema.ui.volume.MaximumVolumeScreen
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -45,6 +49,7 @@ object Routes {
     const val INTERRUPT_MODE = "interrupt-mode"
     const val IMPORTANT_NUMBERS = "interrupt-mode/numbers"
     const val EVENT_LOG = "event-log"
+    const val MAX_VOLUME = "max-volume"
     const val DEVICES = "devices"
     const val ADD_DEVICE = "devices/add"
     const val CREATE_GROUP = "devices/group"
@@ -62,6 +67,8 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
     // What is happening now: the call in progress, failed devices and the log of what the app did.
     // The Hub will report these once it is connected (SCRUM-18); for now they are simulated.
     var session by remember { mutableStateOf(InterruptSession()) }
+    // The speaker volume and its maximum. TODO: load and save them through the Hub (SCRUM-18).
+    var volume by remember { mutableStateOf(VolumeSettings()) }
     var userPlaying by remember { mutableStateOf(SampleData.home.nowPlaying.isPlaying) }
     val interrupted = session.isInterrupted(settings)
 
@@ -95,6 +102,15 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
                 onInterruptModeClick = { navController.navigate(Routes.INTERRUPT_MODE) },
                 onEventLogClick = { navController.navigate(Routes.EVENT_LOG) },
                 onLogOut = { /* TODO: sign out, then navigate to a login screen */ },
+                onMaxVolumeClick = { navController.navigate(Routes.MAX_VOLUME) },
+            )
+        }
+        composable(Routes.MAX_VOLUME) {
+            MaximumVolumeScreen(
+                settings = volume,
+                onBack = { navController.popBackStack() },
+                onMaxVolumeChange = { volume = volume.withMaxVolume(it) },
+                onVolumeStep = { delta -> volume = volume.stepVolume(delta) },
             )
         }
         composable(Routes.ACCOUNT) {
