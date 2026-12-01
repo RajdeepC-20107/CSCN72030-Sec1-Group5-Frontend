@@ -50,7 +50,7 @@ fun LightsScreen(
             Text(
                 "The lights dim to ${LightsSettings.DIM_LEVEL}% when the show starts and rise to " +
                     "${LightsSettings.MOTION_LEVEL}% when someone moves. A level you set here holds " +
-                    "until the next of those.",
+                    "until the next of those. When the show ends they go back to where they were.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

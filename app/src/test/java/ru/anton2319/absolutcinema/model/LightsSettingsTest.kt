@@ -73,4 +73,44 @@ class LightsSettingsTest {
         assertEquals(40, s.level)
         assertEquals(60, s.withMovement().level)
     }
+
+    @Test
+    fun endingTheShowBringsTheLightsBackToTheLevelFromBeforeIt() {
+        val s = LightsSettings(level = 60).withShowPlaying(true).withShowPlaying(false)
+        assertEquals(60, s.level)
+        assertFalse(s.showPlaying)
+    }
+
+    @Test
+    fun endingTheShowAfterTheLightsRoseRestoresTheLevelFromBeforeIt() {
+        val s = LightsSettings(level = 30).withShowPlaying(true).withMovement().withShowPlaying(false)
+        assertEquals(30, s.level)
+    }
+
+    @Test
+    fun endingTheShowLeavesALevelSetByHandDuringItAlone() {
+        val s = LightsSettings(level = 60).withShowPlaying(true).withLevel(40).withShowPlaying(false)
+        assertEquals(40, s.level)
+    }
+
+    @Test
+    fun endingTheShowKeepsALevelThatWasAlreadyDimmerThanFifteen() {
+        val s = LightsSettings(level = 8).withShowPlaying(true).withShowPlaying(false)
+        assertEquals(8, s.level)
+    }
+
+    @Test
+    fun endingAShowThatIsNotPlayingDoesNothing() {
+        val s = LightsSettings(level = 25)
+        assertEquals(s, s.withShowPlaying(false))
+    }
+
+    @Test
+    fun aNewShowRestoresToTheLevelFromBeforeThatShow() {
+        val s = LightsSettings(level = 60)
+            .withShowPlaying(true).withShowPlaying(false)
+            .withLevel(90)
+            .withShowPlaying(true).withShowPlaying(false)
+        assertEquals(90, s.level)
+    }
 }
