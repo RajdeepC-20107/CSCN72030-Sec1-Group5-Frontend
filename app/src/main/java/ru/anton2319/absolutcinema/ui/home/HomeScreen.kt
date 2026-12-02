@@ -56,6 +56,9 @@ fun HomeScreen(
     onPinnedToggle: (index: Int, on: Boolean) -> Unit = { _, _ -> },
     noInterrupt: Boolean = false,
     interruptBanner: InterruptBanner? = null,
+    hubLoading: Boolean = false,
+    hubMessage: String? = null,
+    onHubRefresh: () -> Unit = {},
 ) {
     Scaffold(modifier = modifier) { padding ->
         Column(
@@ -89,6 +92,16 @@ fun HomeScreen(
                         modifier = Modifier.padding(12.dp),
                     )
                 }
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = when { hubLoading -> "Connecting to Hub…"; hubMessage != null -> hubMessage; else -> "Hub connected · ${state.pinned.size} pinned controls" },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (hubMessage != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onHubRefresh, enabled = !hubLoading) { Text("Refresh") }
             }
 
             NowPlayingCard(state.nowPlaying, onPreviousTrack, onPlayPause, onNextTrack)

@@ -1,5 +1,29 @@
 package ru.anton2319.absolutcinema.navigation
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import com.scadahmi.client.api.endpoint.commands.SetAirConditionerTarget
+import com.scadahmi.client.api.endpoint.commands.SetLightsBrightness
+import com.scadahmi.client.api.endpoint.commands.SetProjectorBrightness
+import com.scadahmi.client.api.endpoint.commands.SetProjectorPower
+import com.scadahmi.client.api.endpoint.commands.SetSpeakerVolume
+import com.scadahmi.client.api.endpoint.commands.SetSpeakerMaxVolume
+import com.scadahmi.client.api.endpoint.commands.RenameDevice
+import com.scadahmi.client.api.endpoint.devices.RemoveDevice
+import com.scadahmi.client.api.endpoint.devices.GetDevices
+import com.scadahmi.client.api.endpoint.show.EndShow
+import com.scadahmi.client.api.endpoint.show.GetShowState
+import com.scadahmi.client.api.endpoint.show.StartShow
+import kotlinx.coroutines.launch
+import ru.anton2319.absolutcinema.BuildConfig
+import ru.anton2319.absolutcinema.api.ApiResult
+import ru.anton2319.absolutcinema.api.CommandResult
+import ru.anton2319.absolutcinema.api.createApiClient
+import ru.anton2319.absolutcinema.api.getUiState
+import ru.anton2319.absolutcinema.api.mapDeviceList
+import ru.anton2319.absolutcinema.api.model.dto.*
+import ru.anton2319.absolutcinema.api.model.toRemovePayload
+
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -11,10 +35,15 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import ru.anton2319.absolutcinema.model.DeviceListUiState
+import ru.anton2319.absolutcinema.model.HomeUiState
 import ru.anton2319.absolutcinema.model.InterruptSession
 import ru.anton2319.absolutcinema.model.LightsSettings
+import ru.anton2319.absolutcinema.model.NowPlaying
 import ru.anton2319.absolutcinema.model.RoomControls
+import ru.anton2319.absolutcinema.model.RoomLayout
 import ru.anton2319.absolutcinema.model.SampleData
+import ru.anton2319.absolutcinema.model.SpeakerPlacement
 import ru.anton2319.absolutcinema.model.VolumeSettings
 import ru.anton2319.absolutcinema.model.addNumber
 import ru.anton2319.absolutcinema.model.banner
@@ -73,6 +102,81 @@ object Routes {
 
 @Composable
 fun AppNavHost(navController: NavHostController = rememberNavController()) {
+    val client = remember { createApiClient(BuildConfig.API_BASE_URL) }
+    val getDevices = remember(client) { GetDevices(client) }
+    val getShowState = remember(client) { GetShowState(client) }
+    val startShow = remember(client) { StartShow(client) }
+    val endShow = remember(client) { EndShow(client) }
+    val setLightsBrightness = remember(client) { SetLightsBrightness(client) }
+    val setProjectorBrightness = remember(client) { SetProjectorBrightness(client) }
+    val setProjectorPower = remember(client) { SetProjectorPower(client) }
+    val setSpeakerVolume = remember(client) { SetSpeakerVolume(client) }
+    val setSpeakerMaxVolume = remember(client) { SetSpeakerMaxVolume(client) }
+    val setAcTarget = remember(client) { SetAirConditionerTarget(client) }
+    val renameDevice = remember(client) { RenameDevice(client) }
+    val removeDevice = remember(client) { RemoveDevice(client) }
+    val scope = rememberCoroutineScope()
+    var liveDevices by remember { mutableStateOf<List<DeviceStateDto>>(emptyList()) }
+    var snapshotVersion by remember { mutableStateOf(0) }
+    var showPlaying by remember { mutableStateOf(false) }
+    var apiLoading by remember { mutableStateOf(true) }
+    var apiMessage by remember { mutableStateOf<String?>(null) }
+
+    suspend fun refreshFromHub() {
+        apiLoading = true
+        apiMessage = null
+        when (val result = getDevices(snapshotVersion)) {
+            is ApiResult.Ok -> result.value?.let { snapshot ->
+                liveDevices = snapshot.devices
+                snapshotVersion = snapshot.version
+            }
+            is ApiResult.Rejected -> apiMessage = "Devices: HTTP ${result.status} — ${result.error}"
+            is ApiResult.Failed -> apiMessage = "Devices: ${result.cause.message ?: "Request failed"}"
+        }
+        when (val result = getShowState()) {
+            is ApiResult.Ok -> showPlaying = result.value.playing
+            is ApiResult.Rejected -> apiMessage = "Show state: HTTP ${result.status} — ${result.error}"
+            is ApiResult.Failed -> apiMessage = "Show state: ${result.cause.message ?: "Request failed"}"
+        }
+        apiLoading = false
+    }
+
+    suspend fun reportHubCommand(result: CommandResult): Boolean {
+        return when (result) {
+            is ApiResult.Ok -> {
+                if (!result.value.success) {
+                    apiMessage = result.value.error ?: "Command rejected"
+                    false
+                } else {
+                    apiMessage = null
+                    refreshFromHub()
+                    true
+                }
+            }
+            is ApiResult.Rejected -> {
+                apiMessage = "HTTP ${result.status}: ${result.error}"
+                false
+            }
+            is ApiResult.Failed -> {
+                apiMessage = result.cause.message ?: "Command failed"
+                false
+            }
+        }
+    }
+
+    suspend fun adjustDevice(id: String, delta: Int) {
+        val device = liveDevices.firstOrNull { it.guid == id } ?: return
+        val result = when (device) {
+            is LightsStateDto -> setLightsBrightness(listOf(id), (device.brightness.toInt() + delta).coerceIn(0, 100))
+            is ProjectorStateDto -> setProjectorBrightness(listOf(id), (device.brightness.toInt() + delta).coerceIn(0, 100))
+            is StereoSpeakerStateDto -> setSpeakerVolume(listOf(id), (device.volume.toInt() + delta).coerceIn(0, 100))
+            is AirConditionerStateDto -> setAcTarget(listOf(id), (device.targetTemperature.toInt() + delta).coerceIn(16, 30))
+            else -> null
+        }
+        if (result != null) reportHubCommand(result)
+    }
+
+    LaunchedEffect(Unit) { refreshFromHub() }
     // Interrupt settings live here so every screen sees the same values.
     // TODO: load and save them through the Hub (SCRUM-18).
     var settings by remember { mutableStateOf(SampleData.interruptSettings) }
@@ -85,22 +189,66 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
     var room by remember { mutableStateOf(RoomControls()) }
     // The light level and the show. TODO: load and save them through the Hub (SCRUM-18).
     var lights by remember { mutableStateOf(LightsSettings()) }
-    var userPlaying by remember { mutableStateOf(SampleData.home.nowPlaying.isPlaying) }
     val interrupted = session.isInterrupted(settings)
 
     NavHost(navController = navController, startDestination = Routes.HOME) {
 
         composable(Routes.HOME) {
             HomeScreen(
-                state = SampleData.home.copy(
-                    nowPlaying = SampleData.home.nowPlaying.copy(isPlaying = userPlaying && !interrupted),
+                state = HomeUiState(
+                    nowPlaying = NowPlaying(
+                        title = "Cinema show",
+                        artist = "AbsolutCinema Hub",
+                        isPlaying = showPlaying && !interrupted,
+                    ),
+                    room = RoomLayout(
+                        speakers = listOf(
+                            SpeakerPlacement(x = 0.15f, y = 0.2f, rotationDegrees = -35f),
+                            SpeakerPlacement(x = 0.85f, y = 0.2f, rotationDegrees = 35f),
+                        ),
+                        seatX = 0.5f,
+                        seatY = 0.5f,
+                    ),
+                    pinned = liveDevices.take(2).map { dto ->
+                        when (dto) {
+                            is LightsStateDto -> ru.anton2319.absolutcinema.model.DeviceControl.Stepper(dto.name, "${dto.brightness.toInt()}%")
+                            is StereoSpeakerStateDto -> ru.anton2319.absolutcinema.model.DeviceControl.Stepper(dto.name, "${dto.volume.toInt()}%")
+                            is AirConditionerStateDto -> ru.anton2319.absolutcinema.model.DeviceControl.Stepper(dto.name, "${dto.targetTemperature.toInt()}°C")
+                            is ProjectorStateDto -> ru.anton2319.absolutcinema.model.DeviceControl.Toggle(dto.name, dto.powerOn)
+                            else -> ru.anton2319.absolutcinema.model.DeviceControl.Readout(dto.name, "Connected")
+                        }
+                    },
                 ),
                 onProfileClick = { navController.navigate(Routes.PROFILE) { launchSingleTop = true } },
                 onCalibrateClick = { navController.navigate(Routes.CALIBRATE) { launchSingleTop = true } },
                 onSeeAllDevicesClick = { navController.navigate(Routes.DEVICES) { launchSingleTop = true } },
-                onPlayPause = { if (!interrupted) userPlaying = !userPlaying },
+                onPlayPause = {
+                    if (!interrupted && !apiLoading) scope.launch {
+                        apiLoading = true
+                        val result = if (showPlaying) endShow() else startShow()
+                        when (result) {
+                            is ApiResult.Ok -> {
+                                apiMessage = if (result.value.success) null else result.value.error
+                                showPlaying = result.value.data?.playing ?: !showPlaying
+                            }
+                            is ApiResult.Rejected -> apiMessage = "HTTP ${result.status}: ${result.error}"
+                            is ApiResult.Failed -> apiMessage = result.cause.message ?: "Show command failed"
+                        }
+                        refreshFromHub()
+                    }
+                },
                 noInterrupt = settings.noInterrupt,
                 interruptBanner = session.banner(settings),
+                hubLoading = apiLoading,
+                hubMessage = apiMessage,
+                onHubRefresh = { scope.launch { refreshFromHub() } },
+                onPinnedStep = { index, delta ->
+                    liveDevices.getOrNull(index)?.let { dto -> scope.launch { adjustDevice(dto.guid, delta) } }
+                },
+                onPinnedToggle = { index, on ->
+                    val dto = liveDevices.getOrNull(index)
+                    if (dto is ProjectorStateDto) scope.launch { reportHubCommand(setProjectorPower(listOf(dto.guid), on)) }
+                },
             )
         }
 
@@ -127,25 +275,63 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
             MaximumVolumeScreen(
                 settings = volume,
                 onBack = { navController.popBackStack() },
-                onMaxVolumeChange = { volume = volume.withMaxVolume(it) },
-                onVolumeStep = { delta -> volume = volume.stepVolume(delta) },
+                onMaxVolumeChange = { value ->
+                    volume = volume.withMaxVolume(value)
+                    val speakers = liveDevices.filterIsInstance<StereoSpeakerStateDto>().map { it.guid }
+                    if (speakers.isNotEmpty()) scope.launch { reportHubCommand(setSpeakerMaxVolume(speakers, value)) }
+                },
+                onVolumeStep = { delta ->
+                    volume = volume.stepVolume(delta)
+                    val speakers = liveDevices.filterIsInstance<StereoSpeakerStateDto>()
+                    if (speakers.isNotEmpty()) scope.launch {
+                        speakers.forEach { reportHubCommand(setSpeakerVolume(listOf(it.guid), (it.volume.toInt() + delta * VolumeSettings.STEP).coerceIn(0, volume.maxVolume))) }
+                    }
+                },
             )
         }
         composable(Routes.ROOM_CONTROLS) {
             RoomControlsScreen(
                 controls = room,
                 onBack = { navController.popBackStack() },
-                onProjectorToggle = { room = room.withProjectorOn(it) },
-                onBrightnessChange = { room = room.withBrightness(it) },
-                onTemperatureStep = { delta -> room = room.stepTargetTemperature(delta) },
+                onProjectorToggle = { on ->
+                    room = room.withProjectorOn(on)
+                    val projectors = liveDevices.filterIsInstance<ProjectorStateDto>().map { it.guid }
+                    if (projectors.isNotEmpty()) scope.launch { reportHubCommand(setProjectorPower(projectors, on)) }
+                },
+                onBrightnessChange = { value ->
+                    room = room.withBrightness(value)
+                    val projectors = liveDevices.filterIsInstance<ProjectorStateDto>().map { it.guid }
+                    if (projectors.isNotEmpty()) scope.launch { projectors.forEach { reportHubCommand(setProjectorBrightness(listOf(it), value)) } }
+                },
+                onTemperatureStep = { delta ->
+                    room = room.stepTargetTemperature(delta)
+                    val air = liveDevices.filterIsInstance<AirConditionerStateDto>()
+                    if (air.isNotEmpty()) scope.launch { air.forEach { reportHubCommand(setAcTarget(listOf(it.guid), room.targetTemperature)) } }
+                },
             )
         }
         composable(Routes.LIGHTS) {
             LightsScreen(
                 settings = lights,
                 onBack = { navController.popBackStack() },
-                onLevelChange = { lights = lights.withLevel(it) },
-                onShowToggle = { lights = lights.withShowPlaying(it) },
+                onLevelChange = { value ->
+                    lights = lights.withLevel(value)
+                    val ids = liveDevices.filterIsInstance<LightsStateDto>().map { it.guid }
+                    if (ids.isNotEmpty()) scope.launch { reportHubCommand(setLightsBrightness(ids, value)) }
+                },
+                onShowToggle = { playing ->
+                    lights = lights.withShowPlaying(playing)
+                    if (!apiLoading) scope.launch {
+                        apiLoading = true
+                        val result = if (playing) startShow() else endShow()
+                        when (result) {
+                            is ApiResult.Ok -> { apiMessage = result.value.error; showPlaying = result.value.data?.playing ?: playing }
+                            is ApiResult.Rejected -> apiMessage = "HTTP ${result.status}: ${result.error}"
+                            is ApiResult.Failed -> apiMessage = result.cause.message ?: "Show command failed"
+                        }
+                        refreshFromHub()
+                    }
+                },
                 onMovement = { lights = lights.withMovement() },
             )
         }
@@ -195,7 +381,7 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
 
         composable(Routes.DEVICES) {
             DeviceListScreen(
-                state = SampleData.deviceList,
+                state = if (liveDevices.isNotEmpty()) liveDevices.mapDeviceList() else DeviceListUiState(sections = listOf()),
                 onBack = { navController.popBackStack() },
                 onDeviceClick = { id -> navController.navigate(Routes.device(id)) },
                 onAddDevice = { navController.navigate(Routes.ADD_DEVICE) },
@@ -215,9 +401,24 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
         ) { entry ->
             val id = entry.arguments?.getString(Routes.DEVICE_ID).orEmpty()
             DeviceReadingsScreen(
-                state = SampleData.deviceDetail(id),
+                state = liveDevices.firstOrNull { it.guid == id }?.getUiState() ?: SampleData.deviceDetail(id),
                 onBack = { navController.popBackStack() },
-                onRemove = { /* TODO: remove device, then */ navController.popBackStack() },
+                onPowerChange = { on ->
+                    val dto = liveDevices.firstOrNull { it.guid == id }
+                    if (dto is ProjectorStateDto) scope.launch { reportHubCommand(setProjectorPower(listOf(id), on)) }
+                },
+                onStep = { _, delta -> scope.launch { adjustDevice(id, delta) } },
+                onRename = { newName ->
+                    scope.launch { reportHubCommand(renameDevice(id, newName)) }
+                },
+                onRemove = {
+                    val payload = liveDevices.firstOrNull { it.guid == id }?.toRemovePayload()
+                    if (payload != null) scope.launch {
+                        if (reportHubCommand(removeDevice(payload))) navController.popBackStack()
+                    } else {
+                        apiMessage = "This device type cannot be removed through the Hub API."
+                    }
+                },
             )
         }
     }

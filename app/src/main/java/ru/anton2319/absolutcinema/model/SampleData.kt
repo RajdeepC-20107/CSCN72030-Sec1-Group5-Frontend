@@ -56,6 +56,9 @@ object SampleData {
                 DeviceControl.Stepper("Target", "21°C"),
                 DeviceControl.Readout("Room", "23°C"),
             )
+            DeviceKind.Projector -> listOf(DeviceControl.Stepper("Brightness", "80%"))
+            DeviceKind.Motion -> listOf(DeviceControl.Readout("Occupied seats", "0"))
+            DeviceKind.HelloDevice, DeviceKind.Other -> listOf(DeviceControl.Readout("Status", "Connected"))
         }
         return DeviceDetailUiState(device, controls)
     }

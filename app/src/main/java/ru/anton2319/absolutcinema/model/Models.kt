@@ -1,6 +1,6 @@
 package ru.anton2319.absolutcinema.model
 
-enum class DeviceKind { Light, PopcornMachine, Speaker, Climate }
+enum class DeviceKind { Light, PopcornMachine, Speaker, Climate, Projector, Motion, HelloDevice, Other }
 
 data class Device(
     val id: String,
