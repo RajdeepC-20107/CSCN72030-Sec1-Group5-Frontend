@@ -16,11 +16,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AcUnit
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DevicesOther
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.outlined.Fastfood
 import androidx.compose.material.icons.outlined.FlashlightOn
 import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Sensors
 import androidx.compose.material.icons.outlined.Speaker
+import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -184,4 +187,7 @@ private fun DeviceKind.icon() = when (this) {
     DeviceKind.PopcornMachine -> Icons.Outlined.Fastfood
     DeviceKind.Speaker -> Icons.Outlined.Speaker
     DeviceKind.Climate -> Icons.Outlined.AcUnit
+    DeviceKind.Projector -> Icons.Outlined.Videocam
+    DeviceKind.Motion -> Icons.Outlined.Sensors
+    DeviceKind.HelloDevice, DeviceKind.Other -> Icons.Outlined.DevicesOther
 }

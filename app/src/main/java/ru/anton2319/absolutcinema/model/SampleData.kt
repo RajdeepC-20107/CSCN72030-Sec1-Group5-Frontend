@@ -56,6 +56,9 @@ object SampleData {
                 DeviceControl.Stepper("Target", "21°C"),
                 DeviceControl.Readout("Room", "23°C"),
             )
+            DeviceKind.Projector -> listOf(DeviceControl.Stepper("Brightness", "80%"))
+            DeviceKind.Motion -> listOf(DeviceControl.Readout("Occupied seats", "0"))
+            DeviceKind.HelloDevice, DeviceKind.Other -> listOf(DeviceControl.Readout("Status", "Connected"))
         }
         return DeviceDetailUiState(device, controls)
     }
@@ -65,6 +68,19 @@ object SampleData {
         InterruptRule("timer", InterruptTrigger.Timer, enabled = false),
         InterruptRule("call", InterruptTrigger.IncomingCall, enabled = true),
     )
+
+    val interruptSettings = InterruptSettings(
+        rules = interruptRules,
+        importantNumbers = listOf(ImportantNumber("5195550123", "Mom")),
+    )
+
+    /** Devices the "Try it" section can fail, and a caller who is not on the Important Numbers list. */
+    val simulatedFaults = listOf(
+        DeviceFault("speaker-left", "Left speaker", FaultStatus.Disconnected),
+        DeviceFault("speaker-right", "Right speaker", FaultStatus.NoPower),
+        DeviceFault("ac", "Air conditioning", FaultStatus.Fault),
+    )
+    const val UNKNOWN_CALLER = "2125550100"
 
     val eventLog = listOf(
         LogEntry("1", "21:42", "Doorbell", "Doorbell interrupted your playback"),
