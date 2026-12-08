@@ -35,6 +35,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.scadahmi.client.api.endpoint.show.NextTrackShow
+import com.scadahmi.client.api.endpoint.show.PrevTrackShow
 import ru.anton2319.absolutcinema.model.DeviceListUiState
 import ru.anton2319.absolutcinema.model.HomeUiState
 import ru.anton2319.absolutcinema.model.InterruptSession
@@ -107,6 +109,8 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
     val getShowState = remember(client) { GetShowState(client) }
     val startShow = remember(client) { StartShow(client) }
     val endShow = remember(client) { EndShow(client) }
+    val prevTrack = remember(client) { PrevTrackShow(client) }
+    val nextTrack = remember(client) { NextTrackShow(client) }
     val setLightsBrightness = remember(client) { SetLightsBrightness(client) }
     val setProjectorBrightness = remember(client) { SetProjectorBrightness(client) }
     val setProjectorPower = remember(client) { SetProjectorPower(client) }
@@ -222,10 +226,40 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
                 onProfileClick = { navController.navigate(Routes.PROFILE) { launchSingleTop = true } },
                 onCalibrateClick = { navController.navigate(Routes.CALIBRATE) { launchSingleTop = true } },
                 onSeeAllDevicesClick = { navController.navigate(Routes.DEVICES) { launchSingleTop = true } },
+                onPreviousTrack = {
+                    if (!interrupted && !apiLoading) scope.launch {
+                        apiLoading = true
+                        val result = prevTrack()
+                        when (result) {
+                            is ApiResult.Ok -> {
+                                apiMessage = if (result.value.success) null else result.value.error
+                                showPlaying = result.value.data?.playing ?: !showPlaying
+                            }
+                            is ApiResult.Rejected -> apiMessage = "HTTP ${result.status}: ${result.error}"
+                            is ApiResult.Failed -> apiMessage = result.cause.message ?: "Show command failed"
+                        }
+                        refreshFromHub()
+                    }
+                },
                 onPlayPause = {
                     if (!interrupted && !apiLoading) scope.launch {
                         apiLoading = true
                         val result = if (showPlaying) endShow() else startShow()
+                        when (result) {
+                            is ApiResult.Ok -> {
+                                apiMessage = if (result.value.success) null else result.value.error
+                                showPlaying = result.value.data?.playing ?: !showPlaying
+                            }
+                            is ApiResult.Rejected -> apiMessage = "HTTP ${result.status}: ${result.error}"
+                            is ApiResult.Failed -> apiMessage = result.cause.message ?: "Show command failed"
+                        }
+                        refreshFromHub()
+                    }
+                },
+                onNextTrack = {
+                    if (!interrupted && !apiLoading) scope.launch {
+                        apiLoading = true
+                        val result = nextTrack()
                         when (result) {
                             is ApiResult.Ok -> {
                                 apiMessage = if (result.value.success) null else result.value.error
